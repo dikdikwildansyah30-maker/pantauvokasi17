@@ -1,0 +1,588 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dikdikwildansyah30@guru.smk.belajar.id';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isEmailMatch(targetEmail) {
+      return isVerifiedUser() &&
+        targetEmail is string &&
+        targetEmail.size() > 0 &&
+        request.auth.token.email == targetEmail;
+    }
+
+    function isSiswaActor(data) {
+      return isVerifiedUser() && (data.siswaId == request.auth.uid || isEmailMatch(data.siswaEmail));
+    }
+
+    function isGuruActor(data) {
+      return isVerifiedUser() && (data.guruId == request.auth.uid || isEmailMatch(data.guruEmail));
+    }
+
+    function isDudiActor(data) {
+      return isVerifiedUser() && (data.dudiId == request.auth.uid || isEmailMatch(data.dudiEmail));
+    }
+
+    function isPlacementParticipant(data) {
+      return isSiswaActor(data) || isGuruActor(data) || isDudiActor(data);
+    }
+
+    function isNotifParticipant(data) {
+      return isVerifiedUser() && (
+        data.recipientId == request.auth.uid ||
+        data.senderId == request.auth.uid ||
+        isEmailMatch(data.recipientId)
+      );
+    }
+
+    function isPlacementMemberFromDb(placementId) {
+      return isValidId(placementId) &&
+        exists(/databases/$(database)/documents/penempatan_pkl/$(placementId)) &&
+        isPlacementParticipant(get(/databases/$(database)/documents/penempatan_pkl/$(placementId)).data);
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isEmailField(val) {
+      return val is string && val.size() <= 150;
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['siswa', 'guru', 'dudi', 'admin'] &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiswaProfile(data) {
+      return data.keys().hasAll(['uid', 'nisn', 'namaLengkap', 'kelas', 'kompetensiKeahlian', 'tahunAjaran', 'noHp', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'nisn', 'namaLengkap', 'kelas', 'kompetensiKeahlian', 'tahunAjaran', 'noHp', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.nisn is string && data.nisn.size() >= 4 && data.nisn.size() <= 20 && data.nisn.matches('^[0-9A-Za-z\\-]+$') &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 100 &&
+        data.kelas is string && data.kelas.size() >= 2 && data.kelas.size() <= 40 &&
+        data.kompetensiKeahlian is string && data.kompetensiKeahlian.size() >= 2 && data.kompetensiKeahlian.size() <= 100 &&
+        data.tahunAjaran is string && data.tahunAjaran.size() >= 4 && data.tahunAjaran.size() <= 20 &&
+        data.noHp is string && data.noHp.size() >= 6 && data.noHp.size() <= 25 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuruProfile(data) {
+      return data.keys().hasAll(['uid', 'nip', 'namaLengkap', 'jurusanBinaan', 'noHp', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'nip', 'namaLengkap', 'jurusanBinaan', 'noHp', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.nip is string && data.nip.size() >= 4 && data.nip.size() <= 30 && data.nip.matches('^[0-9A-Za-z\\-\\s]+$') &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 100 &&
+        data.jurusanBinaan is string && data.jurusanBinaan.size() >= 2 && data.jurusanBinaan.size() <= 100 &&
+        data.noHp is string && data.noHp.size() >= 6 && data.noHp.size() <= 25 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDudiProfile(data) {
+      return data.keys().hasAll(['uid', 'namaPembimbing', 'jabatan', 'namaPerusahaan', 'bidangUsaha', 'alamatPerusahaan', 'noHp', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'namaPembimbing', 'jabatan', 'namaPerusahaan', 'bidangUsaha', 'alamatPerusahaan', 'noHp', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.namaPembimbing is string && data.namaPembimbing.size() >= 2 && data.namaPembimbing.size() <= 100 &&
+        data.jabatan is string && data.jabatan.size() >= 2 && data.jabatan.size() <= 80 &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        data.bidangUsaha is string && data.bidangUsaha.size() >= 2 && data.bidangUsaha.size() <= 100 &&
+        data.alamatPerusahaan is string && data.alamatPerusahaan.size() >= 4 && data.alamatPerusahaan.size() <= 250 &&
+        data.noHp is string && data.noHp.size() >= 6 && data.noHp.size() <= 25 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPenempatan(data) {
+      return data.keys().hasAll(['siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'siswaKelas', 'siswaJurusan', 'guruName', 'dudiName', 'namaPerusahaan', 'alamatPerusahaan', 'tanggalMulai', 'tanggalSelesai', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'siswaKelas', 'siswaJurusan', 'guruName', 'guruNoHp', 'dudiName', 'dudiJabatan', 'dudiNoHp', 'namaPerusahaan', 'alamatPerusahaan', 'tanggalMulai', 'tanggalSelesai', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        data.siswaName is string && data.siswaName.size() >= 2 && data.siswaName.size() <= 100 &&
+        data.siswaKelas is string && data.siswaKelas.size() >= 2 && data.siswaKelas.size() <= 40 &&
+        data.siswaJurusan is string && data.siswaJurusan.size() >= 2 && data.siswaJurusan.size() <= 100 &&
+        data.guruName is string && data.guruName.size() >= 2 && data.guruName.size() <= 100 &&
+        (!('guruNoHp' in data) || (data.guruNoHp is string && data.guruNoHp.size() <= 25)) &&
+        data.dudiName is string && data.dudiName.size() >= 2 && data.dudiName.size() <= 100 &&
+        (!('dudiJabatan' in data) || (data.dudiJabatan is string && data.dudiJabatan.size() <= 80)) &&
+        (!('dudiNoHp' in data) || (data.dudiNoHp is string && data.dudiNoHp.size() <= 25)) &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        data.alamatPerusahaan is string && data.alamatPerusahaan.size() >= 4 && data.alamatPerusahaan.size() <= 250 &&
+        isDateString(data.tanggalMulai) &&
+        isDateString(data.tanggalSelesai) &&
+        data.status in ['aktif', 'selesai', 'ditunda'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAbsensi(data) {
+      return data.keys().hasAll(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'tanggal', 'jamMasuk', 'jamPulang', 'statusKehadiran', 'lokasiCheckIn', 'catatan', 'verifikasiDudi', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'tanggal', 'jamMasuk', 'jamPulang', 'statusKehadiran', 'lokasiCheckIn', 'catatan', 'verifikasiDudi', 'fotoCheckIn', 'fotoCheckOut', 'koordinatMasuk', 'koordinatPulang', 'buktiSurat', 'buktiSuratNama', 'createdAt', 'updatedAt']) &&
+        isValidId(data.placementId) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        data.siswaName is string && data.siswaName.size() >= 2 && data.siswaName.size() <= 100 &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        isDateString(data.tanggal) &&
+        data.jamMasuk is string && data.jamMasuk.size() <= 10 &&
+        data.jamPulang is string && data.jamPulang.size() <= 10 &&
+        data.statusKehadiran in ['hadir', 'izin', 'sakit', 'alpha'] &&
+        data.lokasiCheckIn is string && data.lokasiCheckIn.size() <= 160 &&
+        data.catatan is string && data.catatan.size() <= 400 &&
+        data.verifikasiDudi in ['menunggu', 'terverifikasi', 'ditolak'] &&
+        (!('fotoCheckIn' in data) || (data.fotoCheckIn is string && data.fotoCheckIn.size() <= 200000)) &&
+        (!('fotoCheckOut' in data) || (data.fotoCheckOut is string && data.fotoCheckOut.size() <= 200000)) &&
+        (!('koordinatMasuk' in data) || (data.koordinatMasuk is string && data.koordinatMasuk.size() <= 100)) &&
+        (!('koordinatPulang' in data) || (data.koordinatPulang is string && data.koordinatPulang.size() <= 100)) &&
+        (!('buktiSurat' in data) || (data.buktiSurat is string && data.buktiSurat.size() <= 250000)) &&
+        (!('buktiSuratNama' in data) || (data.buktiSuratNama is string && data.buktiSuratNama.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJurnal(data) {
+      return data.keys().hasAll(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'tanggal', 'judulKegiatan', 'deskripsiKegiatan', 'kompetensiTerkait', 'durasiJam', 'statusGuru', 'statusDudi', 'catatanRevisi', 'reviewerName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'tanggal', 'judulKegiatan', 'deskripsiKegiatan', 'kendalaTeknis', 'kompetensiTerkait', 'durasiJam', 'fotoDokumentasi', 'fotoDokumentasiNama', 'statusGuru', 'statusDudi', 'catatanRevisi', 'reviewerName', 'createdAt', 'updatedAt']) &&
+        isValidId(data.placementId) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        data.siswaName is string && data.siswaName.size() >= 2 && data.siswaName.size() <= 100 &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        isDateString(data.tanggal) &&
+        data.judulKegiatan is string && data.judulKegiatan.size() >= 3 && data.judulKegiatan.size() <= 160 &&
+        data.deskripsiKegiatan is string && data.deskripsiKegiatan.size() >= 10 && data.deskripsiKegiatan.size() <= 2000 &&
+        (!('kendalaTeknis' in data) || (data.kendalaTeknis is string && data.kendalaTeknis.size() <= 800)) &&
+        data.kompetensiTerkait is string && data.kompetensiTerkait.size() >= 2 && data.kompetensiTerkait.size() <= 160 &&
+        data.durasiJam is number && data.durasiJam >= 0.5 && data.durasiJam <= 16 &&
+        (!('fotoDokumentasi' in data) || (data.fotoDokumentasi is string && data.fotoDokumentasi.size() <= 200000)) &&
+        (!('fotoDokumentasiNama' in data) || (data.fotoDokumentasiNama is string && data.fotoDokumentasiNama.size() <= 120)) &&
+        data.statusGuru in ['menunggu', 'disetujui', 'revisi'] &&
+        data.statusDudi in ['menunggu', 'disetujui', 'revisi'] &&
+        data.catatanRevisi is string && data.catatanRevisi.size() <= 600 &&
+        data.reviewerName is string && data.reviewerName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKunjungan(data) {
+      return data.keys().hasAll(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'guruName', 'namaPerusahaan', 'tanggalKunjungan', 'metode', 'kondisiSiswa', 'temuanLapangan', 'tindakLanjut', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'guruName', 'namaPerusahaan', 'tanggalKunjungan', 'metode', 'kondisiSiswa', 'temuanLapangan', 'tindakLanjut', 'createdAt', 'updatedAt']) &&
+        isValidId(data.placementId) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        data.siswaName is string && data.siswaName.size() >= 2 && data.siswaName.size() <= 100 &&
+        data.guruName is string && data.guruName.size() >= 2 && data.guruName.size() <= 100 &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        isDateString(data.tanggalKunjungan) &&
+        data.metode in ['kunjungan_langsung', 'monitoring_daring'] &&
+        data.kondisiSiswa in ['sangat_baik', 'baik', 'perlu_perhatian'] &&
+        data.temuanLapangan is string && data.temuanLapangan.size() >= 5 && data.temuanLapangan.size() <= 1500 &&
+        data.tindakLanjut is string && data.tindakLanjut.size() >= 3 && data.tindakLanjut.size() <= 800 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPenilaian(data) {
+      return data.keys().hasAll(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'penilaiRole', 'penilaiName', 'disiplin', 'kompetensiTeknis', 'kerjaSama', 'inisiatif', 'nilaiAkhir', 'catatanEvaluasi', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'siswaName', 'namaPerusahaan', 'penilaiRole', 'penilaiName', 'disiplin', 'kompetensiTeknis', 'kerjaSama', 'inisiatif', 'nilaiAkhir', 'catatanEvaluasi', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.placementId) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        data.siswaName is string && data.siswaName.size() >= 2 && data.siswaName.size() <= 100 &&
+        data.namaPerusahaan is string && data.namaPerusahaan.size() >= 2 && data.namaPerusahaan.size() <= 120 &&
+        data.penilaiRole in ['guru', 'dudi'] &&
+        data.penilaiName is string && data.penilaiName.size() >= 2 && data.penilaiName.size() <= 100 &&
+        data.disiplin is number && data.disiplin >= 0 && data.disiplin <= 100 &&
+        data.kompetensiTeknis is number && data.kompetensiTeknis >= 0 && data.kompetensiTeknis <= 100 &&
+        data.kerjaSama is number && data.kerjaSama >= 0 && data.kerjaSama <= 100 &&
+        data.inisiatif is number && data.inisiatif >= 0 && data.inisiatif <= 100 &&
+        data.nilaiAkhir is number && data.nilaiAkhir >= 0 && data.nilaiAkhir <= 100 &&
+        data.catatanEvaluasi is string && data.catatanEvaluasi.size() <= 800 &&
+        data.status in ['draft', 'final'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotifikasi(data) {
+      return data.keys().hasAll(['recipientId', 'senderId', 'senderName', 'placementId', 'relatedType', 'relatedId', 'title', 'message', 'isRead', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['recipientId', 'senderId', 'senderName', 'placementId', 'relatedType', 'relatedId', 'title', 'message', 'isRead', 'createdAt', 'updatedAt']) &&
+        data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 150 &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 100 &&
+        isValidId(data.placementId) &&
+        data.relatedType in ['jurnal_revisi', 'jurnal_disetujui', 'jurnal_baru', 'absensi', 'kunjungan', 'penilaian', 'chat'] &&
+        isValidId(data.relatedId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'senderId', 'senderName', 'senderRole', 'text', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['placementId', 'siswaId', 'guruId', 'dudiId', 'siswaEmail', 'guruEmail', 'dudiEmail', 'senderId', 'senderName', 'senderRole', 'text', 'createdAt', 'updatedAt']) &&
+        isValidId(data.placementId) &&
+        isValidId(data.siswaId) &&
+        isValidId(data.guruId) &&
+        isValidId(data.dudiId) &&
+        isEmailField(data.siswaEmail) &&
+        isEmailField(data.guruEmail) &&
+        isEmailField(data.dudiEmail) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 100 &&
+        data.senderRole in ['siswa', 'guru', 'dudi', 'admin'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    match /test/{docId} {
+      allow get: if isVerifiedUser() && docId == 'connection';
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isValidUserAccount(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(userId) && incoming().role in ['siswa', 'guru', 'dudi']));
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role in ['siswa', 'guru', 'dudi'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /siswa_profiles/{profileId} {
+      allow get: if isValidId(profileId) && (isOwner(profileId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(profileId) && isVerifiedUser() && isValidSiswaProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(profileId) && incoming().uid == request.auth.uid));
+      allow update: if isValidId(profileId) && isVerifiedUser() && isValidSiswaProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isOwner(profileId));
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /guru_profiles/{profileId} {
+      allow get: if isValidId(profileId) && (isOwner(profileId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(profileId) && isVerifiedUser() && isValidGuruProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(profileId) && incoming().uid == request.auth.uid));
+      allow update: if isValidId(profileId) && isVerifiedUser() && isValidGuruProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isOwner(profileId));
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /dudi_profiles/{profileId} {
+      allow get: if isValidId(profileId) && (isOwner(profileId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(profileId) && isVerifiedUser() && isValidDudiProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(profileId) && incoming().uid == request.auth.uid));
+      allow update: if isValidId(profileId) && isVerifiedUser() && isValidDudiProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isOwner(profileId));
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /penempatan_pkl/{placementId} {
+      allow get: if isValidId(placementId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(placementId) && isVerifiedUser() && isValidPenempatan(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isGuruActor(incoming()));
+      allow update: if isValidId(placementId) && isVerifiedUser() && isValidPenempatan(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'selesai' &&
+            isGuruActor(existing()) &&
+            incoming().siswaId == existing().siswaId &&
+            incoming().guruId == existing().guruId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['guruNoHp', 'dudiId', 'dudiEmail', 'dudiName', 'dudiJabatan', 'dudiNoHp', 'namaPerusahaan', 'alamatPerusahaan', 'tanggalSelesai', 'status', 'updatedAt'])
+          ) ||
+          (
+            existing().status != 'selesai' &&
+            isDudiActor(existing()) &&
+            incoming().siswaId == existing().siswaId &&
+            incoming().guruId == existing().guruId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['dudiJabatan', 'dudiNoHp', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(placementId) && isAdmin();
+    }
+
+    match /absensi/{attendanceId} {
+      allow get: if isValidId(attendanceId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(attendanceId) && isVerifiedUser() && isValidAbsensi(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isSiswaActor(incoming()) && isPlacementMemberFromDb(incoming().placementId))
+        );
+      allow update: if isValidId(attendanceId) && isVerifiedUser() && isValidAbsensi(incoming()) &&
+        incoming().placementId == existing().placementId &&
+        incoming().siswaId == existing().siswaId &&
+        incoming().guruId == existing().guruId &&
+        incoming().dudiId == existing().dudiId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isSiswaActor(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['jamPulang', 'fotoCheckOut', 'koordinatPulang', 'catatan', 'updatedAt'])
+          ) ||
+          (
+            (isDudiActor(existing()) || isGuruActor(existing())) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['verifikasiDudi', 'catatan', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(attendanceId) && isAdmin();
+    }
+
+    match /jurnal_harian/{journalId} {
+      allow get: if isValidId(journalId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(journalId) && isVerifiedUser() && isValidJurnal(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isSiswaActor(incoming()) &&
+            incoming().statusGuru == 'menunggu' &&
+            incoming().statusDudi == 'menunggu' &&
+            isPlacementMemberFromDb(incoming().placementId)
+          )
+        );
+      allow update: if isValidId(journalId) && isVerifiedUser() && isValidJurnal(incoming()) &&
+        incoming().placementId == existing().placementId &&
+        incoming().siswaId == existing().siswaId &&
+        incoming().guruId == existing().guruId &&
+        incoming().dudiId == existing().dudiId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isSiswaActor(existing()) &&
+            !(existing().statusGuru == 'disetujui' && existing().statusDudi == 'disetujui') &&
+            incoming().statusGuru == 'menunggu' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['judulKegiatan', 'deskripsiKegiatan', 'kendalaTeknis', 'kompetensiTerkait', 'durasiJam', 'fotoDokumentasi', 'fotoDokumentasiNama', 'statusGuru', 'statusDudi', 'updatedAt'])
+          ) ||
+          (
+            isGuruActor(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['statusGuru', 'catatanRevisi', 'reviewerName', 'updatedAt'])
+          ) ||
+          (
+            isDudiActor(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['statusDudi', 'catatanRevisi', 'reviewerName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(journalId) && isAdmin();
+    }
+
+    match /kunjungan_lapangan/{visitId} {
+      allow get: if isValidId(visitId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(visitId) && isVerifiedUser() && isValidKunjungan(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isGuruActor(incoming()) && isPlacementMemberFromDb(incoming().placementId))
+        );
+      allow update: if isValidId(visitId) && isVerifiedUser() && isValidKunjungan(incoming()) &&
+        incoming().placementId == existing().placementId &&
+        incoming().guruId == existing().guruId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isGuruActor(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['metode', 'kondisiSiswa', 'temuanLapangan', 'tindakLanjut', 'tanggalKunjungan', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(visitId) && isAdmin();
+    }
+
+    match /penilaian_pkl/{assessmentId} {
+      allow get: if isValidId(assessmentId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(assessmentId) && isVerifiedUser() && isValidPenilaian(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            ((isGuruActor(incoming()) && incoming().penilaiRole == 'guru') ||
+             (isDudiActor(incoming()) && incoming().penilaiRole == 'dudi')) &&
+            isPlacementMemberFromDb(incoming().placementId)
+          )
+        );
+      allow update: if isValidId(assessmentId) && isVerifiedUser() && isValidPenilaian(incoming()) &&
+        incoming().placementId == existing().placementId &&
+        incoming().siswaId == existing().siswaId &&
+        incoming().penilaiRole == existing().penilaiRole &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'final' &&
+            ((isGuruActor(existing()) && existing().penilaiRole == 'guru') ||
+             (isDudiActor(existing()) && existing().penilaiRole == 'dudi')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['disiplin', 'kompetensiTeknis', 'kerjaSama', 'inisiatif', 'nilaiAkhir', 'catatanEvaluasi', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(assessmentId) && isAdmin();
+    }
+
+    match /notifikasi/{notifId} {
+      allow get: if isValidId(notifId) && (isAdmin() || isNotifParticipant(existing()));
+      allow list: if isAdmin() || isNotifParticipant(existing());
+      allow create: if isValidId(notifId) && isVerifiedUser() && isValidNotifikasi(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().senderId == request.auth.uid && isPlacementMemberFromDb(incoming().placementId))
+        );
+      allow update: if isValidId(notifId) && isVerifiedUser() && isValidNotifikasi(incoming()) &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().senderId == existing().senderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            (existing().recipientId == request.auth.uid || isEmailMatch(existing().recipientId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(notifId) && (isAdmin() || existing().recipientId == request.auth.uid || isEmailMatch(existing().recipientId));
+    }
+
+    match /chat_messages/{messageId} {
+      allow get: if isValidId(messageId) && (isAdmin() || isPlacementParticipant(existing()));
+      allow list: if isAdmin() || isPlacementParticipant(existing());
+      allow create: if isValidId(messageId) && isVerifiedUser() && isValidChatMessage(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().senderId == request.auth.uid && isPlacementMemberFromDb(incoming().placementId))
+        );
+      allow update, delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

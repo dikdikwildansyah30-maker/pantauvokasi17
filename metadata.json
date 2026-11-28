@@ -1,0 +1,6 @@
+{
+  "name": "PantauVokasi",
+  "description": "Aplikasi monitoring PKL/Prakerin untuk siswa, guru pembimbing, dan pembimbing industri (DUDI). Sinergi, Pantau Akurat, Vokasi Hebat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

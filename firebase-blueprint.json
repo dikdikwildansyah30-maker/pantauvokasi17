@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Main authentication and role registry for PantauVokasi users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "User email address (PII)"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Full display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["siswa", "guru", "dudi", "admin"],
+          "description": "Primary application role"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Account active flag"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "SiswaProfile": {
+      "title": "SiswaProfile",
+      "description": "Student profile separated from main auth table.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nisn": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[0-9A-Za-z\\-]+$"
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "kelas": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "kompetensiKeahlian": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tahunAjaran": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "noHp": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "nisn", "namaLengkap", "kelas", "kompetensiKeahlian", "tahunAjaran", "noHp", "createdAt", "updatedAt"]
+    },
+    "GuruProfile": {
+      "title": "GuruProfile",
+      "description": "Supervising teacher profile separated from main auth table.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nip": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30,
+          "pattern": "^[0-9A-Za-z\\-\\s]+$"
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "jurusanBinaan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "noHp": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "nip", "namaLengkap", "jurusanBinaan", "noHp", "createdAt", "updatedAt"]
+    },
+    "DudiProfile": {
+      "title": "DudiProfile",
+      "description": "Industry mentor (DUDI) profile separated from main auth table.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaPembimbing": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "jabatan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "namaPerusahaan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "bidangUsaha": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "alamatPerusahaan": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 250
+        },
+        "noHp": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "namaPembimbing", "jabatan", "namaPerusahaan", "bidangUsaha", "alamatPerusahaan", "noHp", "createdAt", "updatedAt"]
+    },
+    "PenempatanPkl": {
+      "title": "PenempatanPkl",
+      "description": "Binding relational table connecting Siswa, Guru Pembimbing, and Pembimbing Industri (DUDI).",
+      "type": "object",
+      "properties": {
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "siswaName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "siswaKelas": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "siswaJurusan": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "guruName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "guruNoHp": { "type": "string", "maxLength": 25 },
+        "dudiName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "dudiJabatan": { "type": "string", "maxLength": 80 },
+        "dudiNoHp": { "type": "string", "maxLength": 25 },
+        "namaPerusahaan": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "alamatPerusahaan": { "type": "string", "minLength": 4, "maxLength": 250 },
+        "tanggalMulai": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "tanggalSelesai": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["aktif", "selesai", "ditunda"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "siswaName", "siswaKelas", "siswaJurusan", "guruName", "dudiName", "namaPerusahaan", "alamatPerusahaan", "tanggalMulai", "tanggalSelesai", "status", "createdAt", "updatedAt"]
+    },
+    "AbsensiRecord": {
+      "title": "AbsensiRecord",
+      "description": "Daily morning check-in and afternoon check-out attendance record with selfie, GPS coordinates, and leave proof.",
+      "type": "object",
+      "properties": {
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "siswaName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "namaPerusahaan": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tanggal": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "jamMasuk": { "type": "string", "maxLength": 10 },
+        "jamPulang": { "type": "string", "maxLength": 10 },
+        "statusKehadiran": { "type": "string", "enum": ["hadir", "izin", "sakit", "alpha"] },
+        "lokasiCheckIn": { "type": "string", "maxLength": 160 },
+        "koordinatMasuk": { "type": "string", "maxLength": 100 },
+        "koordinatPulang": { "type": "string", "maxLength": 100 },
+        "fotoCheckIn": { "type": "string", "maxLength": 200000 },
+        "fotoCheckOut": { "type": "string", "maxLength": 200000 },
+        "buktiSurat": { "type": "string", "maxLength": 250000 },
+        "buktiSuratNama": { "type": "string", "maxLength": 120 },
+        "catatan": { "type": "string", "maxLength": 400 },
+        "verifikasiDudi": { "type": "string", "enum": ["menunggu", "terverifikasi", "ditolak"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placementId", "siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "siswaName", "namaPerusahaan", "tanggal", "jamMasuk", "jamPulang", "statusKehadiran", "lokasiCheckIn", "catatan", "verifikasiDudi", "createdAt", "updatedAt"]
+    },
+    "JurnalHarian": {
+      "title": "JurnalHarian",
+      "description": "Student daily internship log with technical obstacles, work photo documentation, competency selection, and review workflow.",
+      "type": "object",
+      "properties": {
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "siswaName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "namaPerusahaan": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tanggal": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "judulKegiatan": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "deskripsiKegiatan": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "kendalaTeknis": { "type": "string", "maxLength": 800 },
+        "kompetensiTerkait": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "durasiJam": { "type": "number" },
+        "fotoDokumentasi": { "type": "string", "maxLength": 200000 },
+        "fotoDokumentasiNama": { "type": "string", "maxLength": 120 },
+        "statusGuru": { "type": "string", "enum": ["menunggu", "disetujui", "revisi"] },
+        "statusDudi": { "type": "string", "enum": ["menunggu", "disetujui", "revisi"] },
+        "catatanRevisi": { "type": "string", "maxLength": 600 },
+        "reviewerName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placementId", "siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "siswaName", "namaPerusahaan", "tanggal", "judulKegiatan", "deskripsiKegiatan", "kompetensiTerkait", "durasiJam", "statusGuru", "statusDudi", "catatanRevisi", "reviewerName", "createdAt", "updatedAt"]
+    },
+    "KunjunganLapangan": {
+      "title": "KunjunganLapangan",
+      "description": "Field visit / monitoring logs recorded by Supervising Teachers.",
+      "type": "object",
+      "properties": {
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "siswaName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "guruName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "namaPerusahaan": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tanggalKunjungan": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "metode": { "type": "string", "enum": ["kunjungan_langsung", "monitoring_daring"] },
+        "kondisiSiswa": { "type": "string", "enum": ["sangat_baik", "baik", "perlu_perhatian"] },
+        "temuanLapangan": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "tindakLanjut": { "type": "string", "minLength": 3, "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placementId", "siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "siswaName", "guruName", "namaPerusahaan", "tanggalKunjungan", "metode", "kondisiSiswa", "temuanLapangan", "tindakLanjut", "createdAt", "updatedAt"]
+    },
+    "PenilaianPkl": {
+      "title": "PenilaianPkl",
+      "description": "PKL internship competency assessment by Guru Pembimbing and Pembimbing DUDI.",
+      "type": "object",
+      "properties": {
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "siswaName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "namaPerusahaan": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "penilaiRole": { "type": "string", "enum": ["guru", "dudi"] },
+        "penilaiName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "disiplin": { "type": "number" },
+        "kompetensiTeknis": { "type": "number" },
+        "kerjaSama": { "type": "number" },
+        "inisiatif": { "type": "number" },
+        "nilaiAkhir": { "type": "number" },
+        "catatanEvaluasi": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["draft", "final"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placementId", "siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "siswaName", "namaPerusahaan", "penilaiRole", "penilaiName", "disiplin", "kompetensiTeknis", "kerjaSama", "inisiatif", "nilaiAkhir", "catatanEvaluasi", "status", "createdAt", "updatedAt"]
+    },
+    "NotifikasiItem": {
+      "title": "NotifikasiItem",
+      "description": "Automatic notifications for journal revisions, approvals, and PKL updates.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relatedType": { "type": "string", "enum": ["jurnal_revisi", "jurnal_disetujui", "jurnal_baru", "absensi", "kunjungan", "penilaian", "chat"] },
+        "relatedId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "senderId", "senderName", "placementId", "relatedType", "relatedId", "title", "message", "isRead", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Internal real-time chat message between Siswa and Guru Pembimbing / DUDI.",
+      "type": "object",
+      "properties": {
+        "placementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guruId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dudiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaEmail": { "type": "string", "maxLength": 150 },
+        "guruEmail": { "type": "string", "maxLength": 150 },
+        "dudiEmail": { "type": "string", "maxLength": 150 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["siswa", "guru", "dudi", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placementId", "siswaId", "guruId", "dudiId", "siswaEmail", "guruEmail", "dudiEmail", "senderId", "senderName", "senderRole", "text", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Main authentication and role records (PII protected)." },
+    "/siswa_profiles/{profileId}": { "schema": { "$ref": "#/entities/SiswaProfile" }, "description": "Student profile table." },
+    "/guru_profiles/{profileId}": { "schema": { "$ref": "#/entities/GuruProfile" }, "description": "Supervising teacher profile table." },
+    "/dudi_profiles/{profileId}": { "schema": { "$ref": "#/entities/DudiProfile" }, "description": "Industry mentor (DUDI) profile table." },
+    "/penempatan_pkl/{placementId}": { "schema": { "$ref": "#/entities/PenempatanPkl" }, "description": "Binding placement table linking Siswa, Guru, and DUDI." },
+    "/absensi/{attendanceId}": { "schema": { "$ref": "#/entities/AbsensiRecord" }, "description": "Daily student attendance check-in/out records." },
+    "/jurnal_harian/{journalId}": { "schema": { "$ref": "#/entities/JurnalHarian" }, "description": "Daily student internship journals and revision reviews." },
+    "/kunjungan_lapangan/{visitId}": { "schema": { "$ref": "#/entities/KunjunganLapangan" }, "description": "Supervising teacher field visit / monitoring logs." },
+    "/penilaian_pkl/{assessmentId}": { "schema": { "$ref": "#/entities/PenilaianPkl" }, "description": "Competency evaluations from Guru and DUDI." },
+    "/notifikasi/{notifId}": { "schema": { "$ref": "#/entities/NotifikasiItem" }, "description": "Automatic notifications triggered on journal revisions and events." },
+    "/chat_messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Real-time internal chat messages per placement." }
+  }
+}
